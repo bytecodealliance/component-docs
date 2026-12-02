@@ -31,6 +31,7 @@
     - [MoonBit](./language-support/building-a-simple-component/moonbit.md)
     - [WebAssembly Text Format (WAT)](./language-support/building-a-simple-component/wat.md)
     - [Other Languages](./language-support/building-a-simple-component/other-languages.md)
+    - [Pre-existing Components](./language-support/building-a-simple-component/pre-existing-components.md)
   - [Importing and reusing components](./importing-and-reusing-components.md)
     - [Dart](./language-support/importing-and-reusing-components/dart.md)
     - [Rust](./language-support/importing-and-reusing-components/rust.md)

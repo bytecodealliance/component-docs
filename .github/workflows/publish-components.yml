@@ -40,7 +40,7 @@ jobs:
         components:
           - folder: component-model/examples/tutorial/adder
             wasm: adder.wasm
-            oci-name: adder-component
+            oci-name: components/adder
             version: 0.1.0
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

@@ -13,7 +13,7 @@ This guide walks through downloading a prebuilt component that implements the `a
 ```
 
 The component is built from the [Rust adder example][rust-adder] in this repository
-and published to `ghcr.io/bytecodealliance/docs/adder-component`.
+and published to `ghcr.io/bytecodealliance/docs/components/adder`.
 
 [oci]: https://opencontainers.org/
 [rust-adder]: https://github.com/bytecodealliance/component-docs/tree/main/component-model/examples/tutorial/adder
@@ -39,7 +39,7 @@ This guide was tested with `wkg` 0.16.3, `wasm-tools` 1.262.0, and `wasmtime` 51
 Use `wkg oci pull` to download the component and write it to `adder.wasm`:
 
 ```sh
-wkg oci pull ghcr.io/bytecodealliance/docs/adder-component:0.1.0 -o adder.wasm
+wkg oci pull ghcr.io/bytecodealliance/docs/components/adder:0.1.0 -o adder.wasm
 ```
 
 > [!NOTE]

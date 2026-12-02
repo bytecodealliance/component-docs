@@ -219,6 +219,87 @@ wasmtime run ./dist/main.wasm
 1 + 2 = 3
 ```
 
+## Using registries
+
+WIT packages and components can be distributed through
+[OCI registries](../../composing-and-distributing/distributing.md),
+such as the GitHub Container Registry.
+`componentize-dotnet` can pull WIT from a registry as part of the build,
+and the components it produces can be published with [`wkg`][wkg].
+
+[wkg]: https://github.com/bytecodealliance/wasm-pkg-tools
+
+### Pulling WIT from a registry
+
+Instead of copying a WIT file into your project,
+you can reference a WIT package stored in an OCI registry
+by adding a `Registry` attribute to the `Wit` item.
+The value is an OCI reference;
+the `Include` path is where the package is saved.
+
+For example, the `docs:adder` package used in this guide
+is published at `ghcr.io/bytecodealliance/docs/adder`.
+To build the `adder` component against it,
+replace the `<ItemGroup>` you added to `adder.csproj` in [step 2](#2-create-or-download-your-wit-world) with:
+
+```xml
+<ItemGroup>
+    <Wit Remove="**\*.wit" />
+    <Wit Include="wit/adder.wasm" World="adder" Registry="ghcr.io/bytecodealliance/docs/adder:0.1.0" />
+</ItemGroup>
+```
+
+The `Remove` line stops the build from also picking up `.wit` files in your project,
+such as `wit/component.wit` from step 2.
+
+On `dotnet build`, `componentize-dotnet` runs `wkg oci pull`
+(`wkg` ships with the NuGet package, so there's nothing extra to install)
+to download the package to `wit/adder.wasm`,
+then generates bindings from it.
+The package is a WIT package encoded as a Wasm binary;
+to read the WIT it contains, run:
+
+```sh
+wasm-tools component wit wit/adder.wasm
+```
+
+The published package names its world `adder` rather than `example`,
+so the generated namespace changes too.
+Update the first line of `Component.cs` to:
+
+```csharp
+namespace AdderWorld.wit.exports.docs.adder.v0_1_0;
+```
+
+You can list several `Wit` items with a `Registry` attribute in the same project,
+for example to target worlds from both `wasi:cli` and `wasi:http`:
+
+```xml
+<ItemGroup>
+    <Wit Remove="**\*.wit" />
+    <Wit Include="wit/cli.wasm" World="command" Registry="ghcr.io/webassembly/wasi/cli:0.2.0" />
+    <Wit Include="wit/http.wasm" World="proxy" Registry="ghcr.io/webassembly/wasi/http:0.2.0" />
+</ItemGroup>
+```
+
+### Publishing your component
+
+`componentize-dotnet` doesn't publish components itself.
+Once you've built one, [install `wkg`][wkg] and push the component to an OCI registry:
+
+```sh
+wkg oci push ghcr.io/<your-user>/adder:0.1.0 bin/Debug/net10.0/wasi-wasm/native/adder.wasm
+```
+
+Or, with `wkg` configured for your namespace, publish it by package name:
+
+```sh
+wkg publish bin/Debug/net10.0/wasi-wasm/native/adder.wasm --package docs:adder@0.1.0
+```
+
+See [Distributing and Fetching Components and WIT](../../composing-and-distributing/distributing.md)
+for how to configure `wkg`, authenticate with a registry, and publish WIT packages.
+
 Check out the [componentize-dotnet docs][componentize-dotnet-docs] for more configuration options.
 
 [componentize-dotnet-docs]: https://github.com/bytecodealliance/componentize-dotnet

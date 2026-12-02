@@ -25,4 +25,8 @@ This guide is implemented for various languages:
 | [WebAssembly Text Format (WAT)](./language-support/building-a-simple-component/wat.md) |
 | [Other Languages](./language-support/building-a-simple-component/other-languages.md)   |
 
+> [!TIP]
+> To try a prebuilt `adder` component without installing a language toolchain,
+> see [Pre-existing Components](./language-support/building-a-simple-component/pre-existing-components.md).
+
 [docs-wit]: ./design/wit.md

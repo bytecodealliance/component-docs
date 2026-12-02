@@ -1,0 +1,78 @@
+name: publish-components
+
+# Publish prebuilt example components to GHCR,
+# so readers can try them without installing a language toolchain.
+#
+# See component-model/src/language-support/building-a-simple-component/pre-existing-components.md
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/publish-components.yml
+      - component-model/examples/tutorial/adder/**
+      - component-model/examples/tutorial/wit/adder/**
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  WKG_VERSION: v0.16.3
+  OCI_REGISTRY: ghcr.io
+  OCI_NAMESPACE: bytecodealliance/docs
+
+jobs:
+  publish:
+    if: github.repository == 'bytecodealliance/component-docs'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        components:
+          - folder: component-model/examples/tutorial/adder
+            wasm: adder.wasm
+            oci-name: components/adder
+            version: 0.1.0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup target add wasm32-wasip2
+
+      - name: Install wkg
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/wkg" \
+            "https://github.com/bytecodealliance/wasm-pkg-tools/releases/download/${WKG_VERSION}/wkg-x86_64-unknown-linux-gnu"
+          chmod +x "$RUNNER_TEMP/bin/wkg"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build component
+        working-directory: ${{ matrix.components.folder }}
+        run: cargo build --release
+
+      - name: Push component
+        working-directory: ${{ matrix.components.folder }}
+        env:
+          WKG_OCI_USERNAME: ${{ github.actor }}
+          WKG_OCI_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          WASM: target/wasm32-wasip2/release/${{ matrix.components.wasm }}
+          OCI_REF: ${{ env.OCI_REGISTRY }}/${{ env.OCI_NAMESPACE }}/${{ matrix.components.oci-name }}
+        run: |
+          for tag in "${{ matrix.components.version }}" latest; do
+            wkg oci push \
+              --annotation "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
+              --annotation "org.opencontainers.image.revision=${{ github.sha }}" \
+              "${OCI_REF}:${tag}" "$WASM"
+          done

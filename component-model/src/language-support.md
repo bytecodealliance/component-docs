@@ -5,6 +5,12 @@ but the level of support varies across languages.
 This document details languages with compilers and runtimes
 that support WebAssembly with WASI as a target platform.
 
+> [!TIP]
+> Want to try components before installing a language toolchain?
+> See [Pre-existing Components](./language-support/building-a-simple-component/pre-existing-components.md)
+> to download, inspect, and run a prebuilt `adder` component
+> using only `wkg`, `wasm-tools`, and `wasmtime`.
+
 > This is a living document, so if you are aware of advancements in a toolchain, please do
 not hesitate to [contribute documentation](https://github.com/bytecodealliance/component-docs/blob/main/CONTRIBUTING.md). You can find more information about the development of support for specific languages in the [Guest Languages Special Interest Group Proposal](https://github.com/bytecodealliance/governance/blob/main/SIGs/SIG-guest-languages/proposal.md) document.
 
@@ -43,3 +49,4 @@ without using a higher-level language front-end.
     - [Building a Component from WAT with `wasm-tools`](./language-support/building-a-simple-component/wat.md#building-a-component-with-wasm-tools)
     - [Running a Component with Wasmtime](./language-support/building-a-simple-component/wat.md#running-a-component-with-wasmtime)
   - [Other Languages with Component Model Support](./language-support/building-a-simple-component/other-languages.md)
+  - [Pre-existing Components](./language-support/building-a-simple-component/pre-existing-components.md)

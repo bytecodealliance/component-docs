@@ -219,13 +219,16 @@ map<u64, list<customer>>  // customers grouped by account ID
 ```
 
 The key type `K` must be a primitive integer type, `char`, `bool`, or `string`.
-The value type `V` may not contain a resource handle, `stream`, or `future`,
+The value type `V` may not contain a resource handle, `stream`, `future`, or `error-context`,
 either directly or nested inside another type.
 
 A map is semantically equivalent to a list of key-value tuples,
 but bindings generators represent it with the target language's native associative type
 (for example, `HashMap` in Rust or `Map` in JavaScript).
 If a key appears more than once, the last value wins.
+See the [WIT specification][wit-spec-map] for the precise semantics.
+
+[wit-spec-map]: https://github.com/WebAssembly/component-model/blob/main/design/mvp/WIT.md#:~:text=The%20map%20type%20is%20semantically%20equivalent
 
 Maps were added after WASI 0.2;
 check that your toolchain supports them before using them.

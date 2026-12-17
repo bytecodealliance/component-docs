@@ -6,6 +6,9 @@ giving .NET developers a component experience comparable to those in Rust and Ti
 
 [componentize-dotnet]: https://github.com/bytecodealliance/componentize-dotnet
 
+Components can also be built with [NetWasm](#building-a-component-with-netwasm),
+an ahead-of-time C# compiler that produces WASI 0.3 components.
+
 ## Building a Component with `componentize-dotnet`
 
 [`componentize-dotnet`][componentize-dotnet] serves as a one-stop shop, wrapping several tools into one:
@@ -303,3 +306,75 @@ for how to configure `wkg`, authenticate with a registry, and publish WIT packag
 Check out the [componentize-dotnet docs][componentize-dotnet-docs] for more configuration options.
 
 [componentize-dotnet-docs]: https://github.com/bytecodealliance/componentize-dotnet
+
+## Building a Component with NetWasm
+
+[NetWasm][netwasm] compiles C# ahead of time to WebAssembly.
+It is an MSBuild SDK on NuGet: `dotnet build` generates C# bindings from a WIT world
+and produces a WASI 0.3 component, with no other toolchain to install.
+The compiler is free for individuals, non-commercial open-source work,
+and small and medium-sized businesses under the [NetWasm Community License][netwasm-licensing];
+the runtime and libraries it puts in a component are MIT or Apache-2.0 licensed.
+
+You will need the [.NET SDK][dotnet-sdk] 10.0.303 or newer,
+and [Wasmtime][wasmtime] 50 or newer to run the component.
+
+### 1. Create the project
+
+Create a directory called `adder`, and save the `adder` world in `wit/world.wit` inside it:
+
+```wit
+{{#include ../../../examples/tutorial/wit/adder/world.wit}}
+```
+
+Then add this `adder.csproj` next to the `wit` directory:
+
+```xml
+<Project Sdk="NetWasm.Sdk/0.17.1">
+  <PropertyGroup>
+    <OutputType>Component</OutputType>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <NetWasmWitPath>$(MSBuildProjectDirectory)/wit</NetWasmWitPath>
+    <NetWasmWorld>docs:adder/adder@0.1.0</NetWasmWorld>
+  </PropertyGroup>
+  <ItemGroup>
+    <NetWasmWit Include="wit" Namespace="Adder" />
+  </ItemGroup>
+</Project>
+```
+
+`NetWasmWorld` selects the world the component exports,
+and the `NetWasmWit` item generates C# bindings for it in the `Adder` namespace.
+
+### 2. Implement the `adder` world
+
+The generated bindings declare `AdderExports.Add` as a partial method.
+Implement it in `Adder.cs`:
+
+```csharp
+namespace Adder;
+
+public static partial class AdderExports
+{
+    public static partial uint Add(uint x, uint y) => x + y;
+}
+```
+
+### 3. Build and run the component
+
+```sh
+dotnet publish -c Release -o publish
+wasmtime run --invoke 'add(1, 2)' publish/adder.wasm
+```
+
+The second command prints `3`.
+
+The component uses WASI 0.3, so the
+[example host](https://github.com/bytecodealliance/component-docs/tree/main/component-model/examples/example-host)
+in this repository, which links WASI 0.2, cannot instantiate it.
+
+The [NetWasm documentation][netwasm-wit] covers WIT imports, HTTP services and other hosts.
+
+[netwasm]: https://github.com/zion-sati/NetWasm
+[netwasm-licensing]: https://github.com/zion-sati/NetWasm/blob/main/docs/licensing.md
+[netwasm-wit]: https://github.com/zion-sati/NetWasm/blob/main/docs/wit-bindings.md

@@ -34,9 +34,11 @@ wasm-tools --version
 wasmtime --version
 ```
 
-This guide was tested with MoonBit `v1.0.0-rc2`, `wit-bindgen-cli 0.64.1`,
-`wasm-tools 1.254.0`, and Wasmtime `49.0.1`. The generated files and options
-depend on the version of `wit-bindgen`.
+This guide was tested with MoonBit `v1.0.0-rc2`, `wasm-tools 1.254.0`, and
+Wasmtime `49.0.1`. The generated code shown below reflects
+[wit-bindgen #1817](https://github.com/bytecodealliance/wit-bindgen/pull/1817).
+With `wit-bindgen-cli 0.64.1`, the declaration is in a separate file in the
+same package. The implementation and build commands work with both versions.
 
 ## 2. Define the interface
 
@@ -68,10 +70,10 @@ useful here:
 
 - `moon.mod` names the module `docs/adder` and sets `preferred_target = "wasm"`.
 - `gen/moon.pkg` configures the entry package as a foreign library.
-- `gen/interface/docs/adder/add/top.mbt` declares the function you need to implement:
+- `gen/interface/docs/adder/add/ffi.mbt` declares the function you need to implement:
 
 ```moonbit
-declare pub fn add(x : UInt, y : UInt) -> UInt
+declare pub fn add(x : UInt32, y : UInt32) -> UInt32
 ```
 
 At this point, `moon check` reports that `add` has no implementation.
@@ -80,16 +82,22 @@ need to configure the exports yourself.
 
 ## 4. Implement the function
 
-Create **`gen/interface/docs/adder/add/add.mbt`** next to `top.mbt`:
+Create **`gen/interface/docs/adder/add/add.mbt`** next to `ffi.mbt`:
 
 ```moonbit
 {{#include ../../../examples/tutorial/moonbit/adder/add.mbt}}
 ```
 
-MoonBit's `UInt32` is the same type as `UInt` in the generated declaration.
 MoonBit matches the definition to the declaration because both files belong
 to the same package. Keeping your code in `add.mbt` lets you regenerate the
 bindings without overwriting the implementation.
+
+> [!NOTE]
+> In this implementation, `UInt32` addition wraps around modulo 2³².
+> For example, adding `1` to `4,294,967,295` returns `0`. The WIT function
+> returns only a `u32`, so the return value alone cannot tell you whether
+> the sum overflowed. The advanced example below uses a WIT `result` to
+> distinguish a sum from an overflow error.
 
 ## 5. Build the component
 
@@ -195,9 +203,7 @@ Next to `moon.pkg`, create `checked_add.mbt`:
 
 `unwrap_or_error()` returns the sum on success and raises
 `@add.ComputationError::Overflow` on failure. Run `moon check` to type-check
-the caller. You may see a warning about the generated function returning
-`Result`, which mirrors the WIT signature. Running the caller requires a
-provider of this fallible interface.
+the caller. Running the caller requires a provider of this fallible interface.
 
 ## Other binding options
 

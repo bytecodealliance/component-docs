@@ -37,12 +37,6 @@ is [a specially-formatted WebAssembly binary](../advanced/canonical-abi.md).
 Internally, this file could include representations
 of one or many traditional ("core") WebAssembly modules and sub-components,
 composed together via their imports and exports.
-Two modules or components can be composed if the
-imports of one are satisfied by the exports of another.
-Composition can be repeated arbitrarily, composing a
-single component out of many interlocking modules and components.
-[Interfaces](./interfaces.md) enable checking that
-a particular composition makes sense.
 
 Each component is described by a [world](./worlds.md),
 which potentially collects together multiple interfaces

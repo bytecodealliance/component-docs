@@ -1,72 +1,45 @@
 # MoonBit
 
-[MoonBit](https://www.moonbitlang.com/) is a programming language that provides first-class support for modern WebAssembly, including WebAssembly components.
+In this tutorial you'll build a [MoonBit](https://www.moonbitlang.com/)
+component that implements the [`adder` world][adder-wit]. You'll generate
+bindings from WebAssembly Interface Types (WIT), implement one function in
+MoonBit, and call it from Wasmtime.
 
-This guide demonstrates how to build WebAssembly components using
-MoonBit, leveraging WIT (WebAssembly Interface Types) for interface definitions
-and the `wit-bindgen` toolchain for code generation.
+[adder-wit]: https://github.com/bytecodealliance/component-docs/blob/main/component-model/examples/tutorial/wit/adder/world.wit
 
-This tutorial walks through building a component that implements the
-[`adder` world][adder-wit] defined in the `docs:adder` package. The component
-will export an `add` interface containing an `add` function that sums two
-numbers.
+## 1. Install the tools
 
-[adder-wit]: https://github.com/bytecodealliance/component-docs/tree/main/component-model/examples/tutorial/wit/adder/world.wit
+Install [MoonBit](https://www.moonbitlang.com/download) and download the
+following command-line tools from their release pages:
 
-## 1. Install the Tools
+- [`wit-bindgen`](https://github.com/bytecodealliance/wit-bindgen/releases) generates the MoonBit project and bindings.
+- [`wasm-tools`](https://github.com/bytecodealliance/wasm-tools/releases) packages the compiled module as a component.
+- [Wasmtime](https://github.com/bytecodealliance/wasmtime/releases) runs the component.
 
-### Installing MoonBit
-
-First, install the MoonBit compiler and toolchain. Follow the installation
-instructions from the
-[MoonBit download page](https://www.moonbitlang.com/download).
-
-Verify your MoonBit installation (below are the versions at the time of
-writing):
-
-```console
-$ moon version --all
-moon 0.1.20250826 (8ab6c9e 2025-08-26) ~/.moon/bin/moon
-moonc v0.6.25+d6913262c (2025-08-27) ~/.moon/bin/moonc
-moonrun 0.1.20250826 (8ab6c9e 2025-08-26) ~/.moon/bin/moonrun
-moon-pilot 0.0.1-95f12db ~/.moon/bin/moon-pilot
-```
-
-### Installing Wasm toolchains
-
-You need to have the following tools:
-
-- [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) for generating MoonBit bindings from WIT
-- [wasm-tools](https://github.com/bytecodealliance/wasm-tools) for component conversion
-- (optional) [wasmtime](https://github.com/bytecodealliance/wasmtime) for Wasm runtime
-
-You may choose to download the executable from the respective GitHub releases, or you may,
-with [Rust toolchain](https://www.rust-lang.org/tools/install) installed:
+If you have [Rust and Cargo](https://www.rust-lang.org/tools/install), you can
+also install the three tools with:
 
 ```sh
-cargo install wit-bindgen-cli
-cargo install wasm-tools
-cargo install wasmtime-cli
+cargo install --locked wit-bindgen-cli@0.64.1
+cargo install --locked wasm-tools
+cargo install --locked wasmtime-cli
 ```
 
-Verify the installations (below are the versions at the time of writing):
+Check your installation:
 
-```console
-$ wit-bindgen --version
-wit-bindgen-cli 0.45.0
-$ wasm-tools --version
-wasm-tools 1.238.0
-$ wasmtime --version
-wasmtime 36.0.2
+```sh
+moon version --all
+wit-bindgen --version
+wasm-tools --version
+wasmtime --version
 ```
 
-## 2. Define the Interface (WIT)
+This guide was tested with MoonBit `v1.0.0-rc3`, `wit-bindgen-cli 0.64.1`,
+`wasm-tools 1.254.0`, and Wasmtime `49.0.1`.
 
-Before generating the MoonBit project, you need to define the component
-interface using WIT.
+## 2. Define the interface
 
-Create a directory for your project and define the WIT
-file:
+Create a project directory and run the remaining commands from there:
 
 ```sh
 mkdir moonbit-adder && cd moonbit-adder
@@ -79,115 +52,80 @@ Create `wit/world.wit` with the following content:
 {{#include ../../../examples/tutorial/wit/adder/world.wit}}
 ```
 
-This WIT definition:
+The `adder` world exports the `add` interface from the package
+`docs:adder@0.1.0`. Its only function takes two unsigned 32-bit integers
+and returns their sum.
 
-- Declares a package `docs:adder` with version `0.1.0`
-- Defines an `add` interface with a single function that takes two `u32`
-  parameters and returns a `u32`
-- Creates an `adder` world that exports the `add` interface
-
-## 3. Generate MoonBit Project Structure
-
-Use `wit-bindgen` to generate the MoonBit project structure and bindings:
+## 3. Generate the MoonBit bindings
 
 ```sh
-wit-bindgen moonbit wit/world.wit --out-dir . \
-    --derive-eq \
-    --derive-show \
-    --derive-error
+wit-bindgen moonbit wit
 ```
 
-This command generates the following directory structure:
+The generator creates a complete MoonBit module. Three files are especially
+useful here:
 
-```
-.
-├── ffi
-│   ├── moon.pkg.json
-│   └── top.mbt
-├── gen
-│   ├── ffi.mbt
-│   ├── gen_interface_docs_adder_add_export.mbt
-│   ├── interface
-│   │   └── docs
-│   │       └── adder
-│   │           └── add
-│   │               ├── moon.pkg.json
-│   │               ├── stub.mbt
-│   │               └── top.mbt
-│   ├── moon.pkg.json
-│   ├── world
-│   │   └── adder
-│   │       ├── moon.pkg.json
-│   │       └── stub.mbt
-│   └── world_adder_export.mbt
-├── moon.mod.json
-├── wit
-│   └── world.wit
-└── world
-    └── adder
-        ├── ffi_import.mbt
-        ├── import.mbt
-        ├── moon.pkg.json
-        └── top.mbt
+- `moon.mod` names the module `docs/adder` and sets `preferred_target = "wasm"`.
+- `gen/moon.pkg` configures the entry package as a foreign library.
+- `gen/interface/docs/adder/add/top.mbt` declares the function you need to implement.
+
+`wit-bindgen 0.64.1` uses `UInt` in the generated declaration. Running
+`moon fmt` rewrites it as `UInt32`. Both names refer to the same type.
+
+```moonbit
+declare pub fn add(x : UInt32, y : UInt32) -> UInt32
 ```
 
-The generated files include:
+At this point, `moon check` reports that `add` has no implementation.
+The generator also writes the Wasm exports in `gen/ffi.mbt`, so you don't
+need to configure the exports yourself.
 
-- `moon.mod.json`: MoonBit module configuration
-- `gen/`: Generated export bindings
-  - `interface/`: Generated export interface bindings
-  - `world/`: Generated export world bindings
-  - `stub.mbt`: Main implementation file
-- `interface/`: Generated import interface bindings
-- `world/`: Generated import world bindings
+## 4. Implement the function
 
-The `wit-bindgen` tool generates MoonBit bindings that handle the WebAssembly
-component interface.
+Create **`gen/interface/docs/adder/add/add.mbt`** next to `top.mbt`.
 
-If you execute `moon check`, there will be a warning
-suggesting that file `gen/interface/docs/adder/add/stub.mbt` contains unfinished
-code, which is what we need to complete.
-
-## 4. Implement the Component Logic
-
-Implement the `add` function in `gen/interface/docs/adder/add/stub.mbt`:
-
-```rust
-{{#include ../../../examples/tutorial/moonbit/adder/stub.mbt}}
+```moonbit
+{{#include ../../../examples/tutorial/moonbit/adder/add.mbt}}
 ```
 
-## 5. Configure the Build
+MoonBit matches the definition to the declaration because both files belong
+to the same package. Keeping your code in `add.mbt` lets you regenerate the
+bindings without overwriting the implementation.
 
-Ensure your `gen/moon.pkg.json` is properly configured for WebAssembly target:
+> [!NOTE]
+> In this implementation, `UInt32` addition wraps around modulo 2³².
+> For example, adding `1` to `4,294,967,295` returns `0`. The WIT function
+> returns only a `u32`, so the return value alone cannot tell you whether
+> the sum overflowed. The advanced example below uses a WIT `result` to
+> distinguish a sum from an overflow error.
 
-```json
-{{#include ../../../examples/tutorial/moonbit/adder/moon.pkg.json}}
-```
+## 5. Build the component
 
-## 5. Build the WebAssembly Component
-
-Build the MoonBit code to WebAssembly core module:
+Check the implementation and compile the core Wasm module in release mode:
 
 ```sh
-moon build
+moon check
+moon build --release
 ```
 
-To create a proper WebAssembly component from the module we have produced, use `wasm-tools`:
+The release build writes `_build/wasm/release/build/gen/gen.wasm`.
+Embed the WIT world in that module, then wrap it in a component:
 
 ```sh
-wasm-tools component embed wit target/wasm/release/build/gen/gen.wasm \
-    --encoding utf16 \
-    --output adder.wasm
+wasm-tools component embed wit _build/wasm/release/build/gen/gen.wasm \
+    --encoding utf16 --output adder.wasm
 wasm-tools component new adder.wasm --output adder.component.wasm
 ```
 
-You can verify the component's interface using `wasm-tools`:
+Validate the component and inspect its public interface:
 
 ```sh
+wasm-tools validate adder.component.wasm
 wasm-tools component wit adder.component.wasm
 ```
 
-The WIT printed should be similar if not exactly the same as the following:
+Validation succeeds silently. The second command should show the exported
+`docs:adder/add@0.1.0` interface:
 
 ```wit
 package root:component;
@@ -202,84 +140,80 @@ package docs:adder@0.1.0 {
 }
 ```
 
-## 6. Testing the Component
+## 6. Test the component
 
-### Using the Example Host
-
-To test your component, use the [`example-host`][example-host] provided in this
-repository:
-
-```sh
-git clone https://github.com/bytecodealliance/component-docs.git
-cd component-docs/component-model/examples/example-host
-cp /path/to/adder.component.wasm .
-cargo run --release -- 5 3 adder.component.wasm
-```
-
-Expected output:
-
-```
-5 + 3 = 8
-```
-
-[example-host]: https://github.com/bytecodealliance/component-docs/blob/main/component-model/examples/example-host/README.md
-
-### Using Wasmtime
-
-You can also test the component directly with `wasmtime`:
+Invoke the exported function directly with Wasmtime:
 
 ```console
 $ wasmtime run --invoke 'add(10, 20)' adder.component.wasm
 30
 ```
 
-## Advanced
+You can also use this book's [Rust example host][example-host]. From
+`moonbit-adder`, clone the book into a sibling directory so MoonBit won't
+pick up other examples as part of your module. Then run the host with Cargo:
 
-### --derive-eq --derive-show
+```sh
+git clone https://github.com/bytecodealliance/component-docs.git ../component-docs
+cargo run --locked --manifest-path ../component-docs/component-model/examples/example-host/Cargo.toml \
+    -- 5 3 adder.component.wasm
+```
 
-These two options will add `derive(Eq)` and / or `derive(Show)` for all the
-generated types.
+The host prints `5 + 3 = 8`.
 
-### --derive-error
+[example-host]: https://github.com/bytecodealliance/component-docs/blob/main/component-model/examples/example-host/README.md
 
-This option will generate variants / enums whose names containing 'Error' as
-[suberrors](https://docs.moonbitlang.com/en/latest/language/error-handling.html#error-types).
-This allows you to integrate the MoonBit's error handling easier.
+## Advanced: Handle errors from an imported interface
 
-For example, for the following interface:
+The previous component exported `add`. Now consider a **caller** that imports
+a version of `add` that can report overflow. Start a separate project so the
+two WIT definitions stay independent:
+
+```sh
+mkdir ../adder-with-error && cd ../adder-with-error
+mkdir wit
+```
+
+Save the following as `wit/world.wit`:
 
 ```wit
 {{#include ../../../examples/tutorial/moonbit/adder-with-error/world.wit}}
 ```
 
-Will generate the following type and function
+Generate the bindings with `--derive-error` to turn `computation-error` into a
+MoonBit [suberror](https://docs.moonbitlang.com/en/latest/language/error-handling.html#error-types)
+named `ComputationError`:
 
-```rust
-{{#include ../../../examples/tutorial/moonbit/adder-with-error/top.mbt}}
+```sh
+wit-bindgen moonbit wit --derive-error
 ```
 
-which you may use it as:
+The imported function still returns a `Result`. To call it from your own
+package, create `moon.pkg` in the project root:
 
-```rust
-{{#include ../../../examples/tutorial/moonbit/adder-with-error/stub.mbt}}
+```moonbit
+{{#include ../../../examples/tutorial/moonbit/adder-with-error/moon.pkg}}
 ```
 
-### --ignore-stub
+Next to `moon.pkg`, create `checked_add.mbt`:
 
-It happens when you would like to regenerate the project due to the updated
-interface, but you don't want the `stub` file to be touched. You may use
-`--ignore-stub` option to avoid such modifications.
+```moonbit
+{{#include ../../../examples/tutorial/moonbit/adder-with-error/checked_add.mbt}}
+```
 
-### --project-name
+`unwrap_or_error()` returns the sum on success and raises
+`@add.ComputationError::Overflow` on failure. Run `moon check` to type-check
+the caller. Running the caller requires a provider of this fallible interface.
 
-By default, the project name is generated per the name defined in the MoonBit
-file. You may use this option to specify the name of the project. It can also be
-used if you are generating the project as part of a larger project.
+## Other binding options
 
-### --gen-dir
+- `--derive-debug` and `--derive-eq` derive `Debug` and `Eq` for generated types.
+- `--project-name` overrides the module name inferred from the WIT package.
+- `--ignore-module-file` preserves an existing `moon.mod`.
+- `--gen-dir` changes the entry package directory from `gen`. Use the
+  corresponding output path printed by `moon build --release` when embedding WIT.
 
-By default, the exportation parts are generated under `gen`. You may use this
-option to specify another directory.
+Run `wit-bindgen moonbit --help` for the full list of options.
 
 ## References and Further Reading
 

@@ -34,11 +34,8 @@ wasm-tools --version
 wasmtime --version
 ```
 
-This guide was tested with MoonBit `v1.0.0-rc2`, `wasm-tools 1.254.0`, and
-Wasmtime `49.0.1`. The generated code shown below reflects
-[wit-bindgen #1817](https://github.com/bytecodealliance/wit-bindgen/pull/1817).
-With `wit-bindgen-cli 0.64.1`, the declaration is in a separate file in the
-same package. The implementation and build commands work with both versions.
+This guide was tested with MoonBit `v1.0.0-rc3`, `wit-bindgen-cli 0.64.1`,
+`wasm-tools 1.254.0`, and Wasmtime `49.0.1`.
 
 ## 2. Define the interface
 
@@ -70,7 +67,10 @@ useful here:
 
 - `moon.mod` names the module `docs/adder` and sets `preferred_target = "wasm"`.
 - `gen/moon.pkg` configures the entry package as a foreign library.
-- `gen/interface/docs/adder/add/ffi.mbt` declares the function you need to implement:
+- `gen/interface/docs/adder/add/top.mbt` declares the function you need to implement.
+
+`wit-bindgen 0.64.1` uses `UInt` in the generated declaration. Running
+`moon fmt` rewrites it as `UInt32`. Both names refer to the same type.
 
 ```moonbit
 declare pub fn add(x : UInt32, y : UInt32) -> UInt32
@@ -82,7 +82,7 @@ need to configure the exports yourself.
 
 ## 4. Implement the function
 
-Create **`gen/interface/docs/adder/add/add.mbt`** next to `ffi.mbt`:
+Create **`gen/interface/docs/adder/add/add.mbt`** next to `top.mbt`.
 
 ```moonbit
 {{#include ../../../examples/tutorial/moonbit/adder/add.mbt}}
